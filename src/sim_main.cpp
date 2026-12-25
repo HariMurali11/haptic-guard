@@ -24,6 +24,8 @@ static SimResult run_teleop(bool enable_guard, std::size_t delay_ms) {
     constexpr double mass_s = 0.12;
     constexpr double kp = 160.0;
     constexpr double kd = 6.0;
+    constexpr double kGuardKd = 20.0;
+    constexpr double kPushLimitN = 6.0;
 
     haptic_guard::HuntCrossleyTissue tissue{};
     haptic_guard::PassivityController tdpa(dt, 300.0);
@@ -65,7 +67,10 @@ static SimResult run_teleop(bool enable_guard, std::size_t delay_ms) {
         const double f_tissue = tissue.contact_force(xs - 0.005, vs);
         double f_ctrl = kp * (delayed_xm - xs) - kd * vs;
         if (enable_guard) {
-            f_ctrl = fixture.clamp_force(f_ctrl);
+            // Limit the push below the tissue limit and add patient-side damping so that
+            // momentum does not carry the tool past it on contact.
+            const double push = std::clamp(kp * (delayed_xm - xs), -kPushLimitN, kPushLimitN);
+            f_ctrl = fixture.clamp_force(push - kGuardKd * vs);
         }
 
         const double as = (f_ctrl - f_tissue) / mass_s;
@@ -100,5 +105,9 @@ int main() {
     std::cout << "60 ms One-Way Telesurgery Link (1 kHz Loop)\n"
               << "Uncontrolled Peak Tissue Force: " << unguarded.peak_force_n << " N\n"
               << "haptic-guard Peak Tissue Force: " << guarded.peak_force_n << " N (Limit: 6.5 N)\n";
+    if (guarded.peak_force_n > 6.5) {
+        std::cerr << "FAIL: guarded peak tissue force exceeds 6.5 N\n";
+        return 1;
+    }
     return 0;
 }

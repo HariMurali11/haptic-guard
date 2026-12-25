@@ -11,6 +11,7 @@ A 1 kHz C++20 bilateral surgical teleoperation passivity controller and virtual 
 
 ## Limitations
 
+- The 6.5 N result holds for this simulated plant and tissue model only. It is not a safety guarantee for hardware.
 - Uses a lumped-parameter 1-DOF master-slave plant rather than a full 7-DOF surgical manipulator kinematics chain.
 - Models constant 60 ms link delay; production telesurgery links also require packet-loss interpolation and clock-skew compensation.
 
